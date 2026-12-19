@@ -1,6 +1,6 @@
 # Exoplanet Transit Hunter
 
-End-to-end Python & Machine Learning pipeline that detects exoplanet transits from NASA Kepler light curves, classifies confirmed planets vs. false positives using **zero-leakage physical observables**, ranks unconfirmed NASA candidates, and runs follow-up vetting checks on the top candidate.
+End-to-end Python & Machine Learning pipeline that detects exoplanet transits from NASA Kepler light curves, classifies confirmed planets vs. false positives using **zero-leakage physical observables**, ranks unconfirmed NASA candidates, and runs follow-up vetting checks on the top-ranked candidate.
 
 ## Project Structure
 - `phase1_detect_transit.py` — Downloads NASA Kepler-8 light curve, flattens stellar drift, and detects its orbital period via Box Least Squares (BLS).
@@ -21,6 +21,8 @@ Queried **7,587** labeled KOI signals (`2,748 CONFIRMED`, `4,839 FALSE POSITIVE`
 | Baseline Logistic Regression | 0.8375 | — |
 | **Random Forest (300 trees)** | **0.9666** | **90%** |
 
+- **Confirmed Exoplanet:** Precision `0.85` · Recall `0.89` · F1 `0.87`
+- **False Positive:** Precision `0.94` · Recall `0.91` · F1 `0.92`
 - **Top Features:** `koi_prad` (planet radius), `koi_period` (orbital period), `koi_insol` (insolation flux)
 
 [exoplanet_ml_results.png]
@@ -34,9 +36,9 @@ Scored **1,977** unconfirmed Kepler `CANDIDATE` signals; **284** scored `>= 80%`
 [candidate_scoring.png]
 
 ## Phase 4: Follow-Up Vetting (`K02449.01` / `KIC 12208631`)
-Stitched **14 available Kepler long-cadence quarters** to inspect the raw folded signal:
-- **Odd vs. Even Transit Check:** Visually consistent transit depth and shape across odd and even orbits (no obvious eclipsing-binary depth mismatch).
-- **Secondary Eclipse Check (Phase = 0.5):** Flat baseline with no obvious secondary eclipse at this scale.
+Stitched **14 available Kepler long-cadence quarters** to inspect the folded signal directly:
+- **Odd vs. Even Transit Check:** `677 ppm` (Odd) vs. `658 ppm` (Even) — only a **`19 ppm` (~2.8%) difference**, consistent with a single transiting object rather than an unequal eclipsing binary.
+- **Secondary Eclipse Check (Phase = 0.5):** Flat noise baseline around `1.0000`, with no obvious secondary eclipse at this scale.
 
 *Note: High model scores and passed light-curve checks indicate promising candidates—not officially confirmed planets. Full confirmation requires pixel centroid analysis, high-resolution imaging, and radial-velocity mass verification.*
 
