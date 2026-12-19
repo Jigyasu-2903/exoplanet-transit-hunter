@@ -1,31 +1,51 @@
 # Exoplanet Transit Hunter
 
-End-to-end Python pipeline that detects exoplanet transits directly from NASA Kepler light curves and classifies confirmed exoplanets vs. false positives using **zero-leakage physical observables**.
+End-to-end Python & Machine Learning pipeline that detects exoplanet transits from NASA Kepler light curves, classifies confirmed planets vs. false positives using **zero-leakage physical observables**, ranks unconfirmed NASA candidates, and runs follow-up vetting checks on the top candidate.
 
-## Phase 1: Transit Detection (`phase1_detect_transit.py`)
-- Pulls live brightness data for **Kepler-8** via `lightkurve` from NASA's MAST archive.
-- Flattens stellar drift and runs a **Box Least Squares (BLS)** periodogram, detecting the orbital period at **3.5239 days** (~0.9% transit depth).
+## Project Structure
+- `phase1_detect_transit.py` — Downloads NASA Kepler-8 light curve, flattens stellar drift, and detects its orbital period via Box Least Squares (BLS).
+- `phase2_train_classifier.py` — Trains Logistic Regression vs. Random Forest on 7,587 labeled Kepler Objects of Interest (KOI) without leakage flags.
+- `phase3_score_candidates.py` — Scores 1,977 unconfirmed `CANDIDATE` signals and exports the top 20 to `top_candidates.csv`.
+- `phase4_vet_k02449.py` — Stitches 14 Kepler quarters for the #1 ranked candidate (`K02449.01` / `KIC 12208631`) and runs odd/even transit and secondary eclipse checks.
+
+## Phase 1: Transit Detection (`Kepler-8b`)
+Detected **3.5239-day** repeating transit dip (~0.9% flux drop) directly from NASA MAST data via BLS periodogram.
 
 [kepler8_transit.png]
 
-## Phase 2: Planet vs. False Positive Classifier (`phase2_train_classifier.py`)
-- Queries **7,587** labeled Kepler Objects of Interest (2,748 `CONFIRMED`, 4,839 `FALSE POSITIVE`) live from the NASA Exoplanet Archive TAP API.
-- **Anti-leakage design:** Explicitly excludes human-vetting columns (`koi_fpflag_*`, `koi_score`) and trains strictly on 9 physical observables (`koi_period`, `koi_impact`, `koi_duration`, `koi_depth`, `koi_prad`, `koi_insol`, `koi_steff`, `koi_slogg`, `koi_srad`).
+## Phase 2: Zero-Leakage Classification
+Queried **7,587** labeled KOI signals (`2,748 CONFIRMED`, `4,839 FALSE POSITIVE`) from the live NASA Exoplanet Archive TAP API. Human-vetting flags (`koi_fpflag_*`, `koi_score`) were explicitly excluded to prevent data leakage; the model trains strictly on 9 physical observables.
 
-### Results (Held-out Test Set: 1,518 signals)
 | Model | ROC-AUC | Accuracy |
 | --- | :---: | :---: |
 | Baseline Logistic Regression | 0.8375 | — |
 | **Random Forest (300 trees)** | **0.9666** | **90%** |
 
-- **Confirmed Exoplanet:** Precision `0.85` · Recall `0.89` · F1 `0.87`
-- **False Positive:** Precision `0.94` · Recall `0.91` · F1 `0.92`
-- **Top Features:** `koi_prad`, `koi_period`, `koi_insol`
+- **Top Features:** `koi_prad` (planet radius), `koi_period` (orbital period), `koi_insol` (insolation flux)
 
 [exoplanet_ml_results.png]
 
+## Phase 3: Scoring Unconfirmed Candidates
+Scored **1,977** unconfirmed Kepler `CANDIDATE` signals; **284** scored `>= 80%` probability. The top 20 cluster cleanly in the sub-Neptune / super-Earth regime (~2.3–5.8 Earth radii, 16–59 day orbits) while rejecting oversized binary-like signals and ~1-year instrumental artifacts.
+
+- **#1 Ranked Candidate:** `K02449.01` (`97.3%` predicted probability, `53.36 d`, `3.41 R_earth`)
+- Full top-20 table saved in [`top_candidates.csv`](top_candidates.csv)
+
+[candidate_scoring.png]
+
+## Phase 4: Follow-Up Vetting (`K02449.01` / `KIC 12208631`)
+Stitched **14 available Kepler long-cadence quarters** to inspect the raw folded signal:
+- **Odd vs. Even Transit Check:** Visually consistent transit depth and shape across odd and even orbits (no obvious eclipsing-binary depth mismatch).
+- **Secondary Eclipse Check (Phase = 0.5):** Flat baseline with no obvious secondary eclipse at this scale.
+
+*Note: High model scores and passed light-curve checks indicate promising candidates—not officially confirmed planets. Full confirmation requires pixel centroid analysis, high-resolution imaging, and radial-velocity mass verification.*
+
+[k02449_vetting.png]
+
 ## Run Locally
 ```bash
-pip install lightkurve numpy matplotlib scikit-learn pandas
+pip install -r requirements.txt
 python phase1_detect_transit.py
 python phase2_train_classifier.py
+python phase3_score_candidates.py
+python phase4_vet_k02449.py
